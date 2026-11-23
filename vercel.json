@@ -59,6 +59,7 @@
     "api/admin/backfill-outage-signups.js": { "maxDuration": 300 }
   },
   "redirects": [
+    { "source": "/shop",        "destination": "https://shop.farmersfightback.com/collections/all?utm_source=farmersfightback.com&utm_medium=website&utm_campaign=shop-redirect", "permanent": false },
     { "source": "/rally",       "destination": "/fundraiser",           "permanent": false },
     { "source": "/demand",      "destination": "/demandcarroll#ff-email-form", "permanent": false },
     { "source": "/demanddambrosio", "destination": "/demandcarroll",    "permanent": false },

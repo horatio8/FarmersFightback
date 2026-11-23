@@ -55,7 +55,7 @@
       },
       {
         "label": "Shop",
-        "href": "/shop",
+        "href": "https://shop.farmersfightback.com/collections/all?utm_source=farmersfightback.com&utm_medium=website&utm_campaign=nav",
         "active": false
       },
       {
@@ -350,11 +350,11 @@
         "links": [
           {
             "label": "Merch",
-            "href": "/shop"
+            "href": "https://shop.farmersfightback.com/collections/all?utm_source=farmersfightback.com&utm_medium=website&utm_campaign=footer"
           },
           {
             "label": "Apparel",
-            "href": "/shop#apparel"
+            "href": "https://shop.farmersfightback.com/collections/apparel?utm_source=farmersfightback.com&utm_medium=website&utm_campaign=footer"
           }
         ]
       }

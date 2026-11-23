@@ -1577,7 +1577,7 @@ function ShopBand() {
             <span className="ff-eyebrow"><span className="ff-eyebrow-dot" /> {c.homepageHeading || "Wear the fight"}</span>
             <p className="ff-lede">{c.homepageLede}</p>
           </div>
-          <a className="ff-btn ff-btn--outline" href="/shop">Browse the shop <span aria-hidden="true">&rsaquo;</span></a>
+          <a className="ff-btn ff-btn--outline" href={shopProductUrl(`${store}/collections/all`, "homepage")}>Browse the shop <span aria-hidden="true">&rsaquo;</span></a>
         </div>
         <div className="ff-shop-grid ff-shop-grid--band">
           {items.map((p) => <ShopCard key={p.handle} p={p} store={store} campaign="homepage" />)}

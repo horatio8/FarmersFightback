@@ -570,7 +570,7 @@ async function run() {
   });
 
   await test("masking is not reversible: no full value survives it", () => {
-    const secrets = { first_name: "James", email: "james@teller.consulting", mobile: "61412060882", postcode: "3400" };
+    const secrets = { first_name: "Morgan", email: "morgan.sample@example.com", mobile: "61400000000", postcode: "3400" };
     for (const [field, value] of Object.entries(secrets)) {
       const out = mask.maskField(field, value);
       assert.excludes(out, value, `${field} came back whole`);
@@ -2123,7 +2123,11 @@ async function run() {
     assert.includes(fsx.readFileSync(path.join(ROOT, "shop.html"), "utf8"), 'data-page="shop"', "shell must route to the shop view");
     assert.includes(app, 'page === "shop"', "app.jsx has no shop route");
     assert.includes(app, "<ShopBand />", "homepage merch strip is not mounted");
-    const linked = (href) => /^\/shop\b/.test(href || "");
+    // Since Nov 2026 the nav and footer send people straight to the Shopify
+    // store, and /shop itself redirects there; either form counts as linked.
+    const linked = (href) => /^\/shop\b/.test(href || "") || /^https:\/\/shop\.farmersfightback\.com\//.test(href || "");
+    const shopRedirect = (vercel.redirects || []).find((r) => r.source === "/shop");
+    assert.ok(!shopRedirect || /^https:\/\/shop\.farmersfightback\.com\/collections\/all\b/.test(shopRedirect.destination), "/shop must redirect to the store's full catalogue");
     const inNav = site.nav.items.some((i) => linked(i.href) || (i.children || []).some((c) => linked(c.href)));
     const inFooter = site.footer.columns.some((c) => c.links.some((l) => linked(l.href)));
     if (site.shop && site.shop.enabled) {
