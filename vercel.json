@@ -59,6 +59,8 @@
     "api/admin/backfill-outage-signups.js": { "maxDuration": 300 }
   },
   "redirects": [
+    { "source": "/shop",        "destination": "/",                     "permanent": true },
+    { "source": "/shop/:path*", "destination": "/",                     "permanent": true },
     { "source": "/rally",       "destination": "/fundraiser",           "permanent": false },
     { "source": "/demand",      "destination": "/demandcarroll#ff-email-form", "permanent": false },
     { "source": "/demanddambrosio", "destination": "/demandcarroll",    "permanent": false },
@@ -82,12 +84,6 @@
       "source": "/content/site.json",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
-      ]
-    },
-    {
-      "source": "/api/shop",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, s-maxage=300, stale-while-revalidate=3600" }
       ]
     },
     {

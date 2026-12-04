@@ -637,6 +637,7 @@ async function run() {
   const onDisk = (d) => exists(d) || exists(d + ".html") || exists(d + "/index.html");
   function follow(dest, hops = 0) {
     const clean = bare(dest);
+    if (clean === "" && String(dest).startsWith("/") && hops <= 5) return { at: "/", hops, ok: exists("index.html") };
     if (!clean || hops > 5) return { at: clean, hops, ok: false };
     if (onDisk(clean)) return { at: clean, hops, ok: true };
     const next = RULES.find((r) => bare(r.source) === clean);
@@ -2067,168 +2068,21 @@ async function run() {
     }
   });
 
-  // -------------------------------------------------------- shop integration
-  // The merch page is a thin front on the Shopify store: the catalogue is
-  // read from Shopify's public feed through /api/shop and every purchase is
-  // handed to Shopify checkout. These pin the reshaping, the edge cache, the
-  // failure path and the attribution that rides on each order.
-  group("shop integration");
-  const app = fsx.readFileSync(path.join(ROOT, "app.jsx"), "utf8");
-  const site = R("content/site.json");
-  const shopFixture = {
-    products: [
-      { id: 1, title: "T-Shirt Navy Men's", handle: "t-shirt-navy-mens", body_html: "<p>Heavy cotton <b>tee</b>.</p>",
-        product_type: "T-Shirt", tags: ["Apparel", "Men's", "Merch", "Navy", "Tees"], images: [],
-        options: [{ name: "Size", position: 1, values: ["S", "M", "L"] }],
-        variants: [
-          { id: 11, title: "S", price: "40.00", available: false, compare_at_price: null },
-          { id: 12, title: "M", price: "40.00", available: true, compare_at_price: "45.00" },
-          { id: 13, title: "L", price: "42.00", available: true, compare_at_price: null },
-        ] },
-      { id: 2, title: "Stubby Holder Red", handle: "stubby-holder-red", body_html: "", product_type: "Drinkware",
-        tags: "Accessories, Merch, Red, Stubby Holders", images: [{ src: "https://cdn.shopify.com/x.jpg", alt: null, width: 800, height: 1000 }],
-        options: [{ name: "Title", values: ["Default Title"] }],
-        variants: [{ id: 21, title: "Default Title", price: "5.00", available: false }] },
-      { id: 3, title: "Ghost", handle: "ghost", product_type: "Sign", tags: [], images: [], options: [], variants: [] },
-      { id: 4, title: "Cap Cream", handle: "cap-cream", body_html: "", product_type: "Headwear",
-        tags: ["Cream", "Caps", "Headwear", "Merch", "Unisex", "Pre-order"], images: [], options: [{ name: "Title", values: ["Default Title"] }],
-        variants: [{ id: 41, title: "Default Title", price: "35.00", available: true }] },
-    ],
-  };
-  const shopCollections = { collections: [
-    { handle: "apparel", title: "Apparel", products_count: 15 },
-    { handle: "frontpage", title: "Home page", products_count: 1 },
-    { handle: "accessories", title: "Accessories", products_count: 5 },
-    { handle: "empty-cat", title: "Emptied Out", products_count: 4 },
-  ] };
-  const shopFetch = (fail) => async (u) => {
-    if (fail) throw new Error("shopify down");
-    const url = String(u);
-    const j = url.includes("/collections.json") ? shopCollections
-      : url.includes("/collections/apparel/") ? { products: [{ handle: "t-shirt-navy-mens" }] }
-      : url.includes("/collections/accessories/") ? { products: [{ handle: "stubby-holder-red" }] }
-      : url.includes("/collections/empty-cat/") ? { products: [] }
-      : shopFixture;
-    return { ok: true, status: 200, json: async () => j };
-  };
-  const shopRes = () => {
-    const res = { code: 0, body: null, headers: {} };
-    res.setHeader = (k, v) => { res.headers[k] = v; }; res.status = (c) => { res.code = c; return res; };
-    res.json = (b) => { res.body = b; return res; };
-    return res;
-  };
-
-  await test("the shop page exists and one switch shows or hides it everywhere", () => {
-    assert.ok(exists("shop.html"), "shop.html shell is missing");
-    assert.includes(fsx.readFileSync(path.join(ROOT, "shop.html"), "utf8"), 'data-page="shop"', "shell must route to the shop view");
-    assert.includes(app, 'page === "shop"', "app.jsx has no shop route");
-    assert.includes(app, "<ShopBand />", "homepage merch strip is not mounted");
-    const linked = (href) => /^\/shop\b/.test(href || "");
-    const inNav = site.nav.items.some((i) => linked(i.href) || (i.children || []).some((c) => linked(c.href)));
-    const inFooter = site.footer.columns.some((c) => c.links.some((l) => linked(l.href)));
-    if (site.shop && site.shop.enabled) {
-      assert.ok(inNav, "shop is on but Shop is not in the nav");
-      assert.ok(inFooter, "shop is on but Shop is not in the footer");
-    } else {
-      assert.ok(!inNav, "shop is off but the nav still links to it");
-      assert.ok(!inFooter, "shop is off but the footer still links to it");
-      assert.ok(!site.shop || !site.shop.homepageBand, "shop is off but the homepage strip is still switched on");
-      assert.ok(/page === "shop"\) view = content\.shop && content\.shop\.enabled \? <ShopPage \/> : <ShopClosed \/>/.test(app), "with the shop off, /shop must send visitors home");
-    }
-  });
-
-  await test("the catalogue endpoint reshapes Shopify's feed and caches at the edge", async () => {
-    const handler = R("api/shop.js");
-    const stocktake = site.shop.stocktake;
-    site.shop.stocktake = null; // fixture handles are not on the live list
-    const realFetch = global.fetch;
-    global.fetch = shopFetch(false);
-    let res;
-    try { res = shopRes(); await handler({ method: "GET", url: "/api/shop", headers: {} }, res); }
-    finally { global.fetch = realFetch; site.shop.stocktake = stocktake; }
-    assert.equal(res.code, 200, JSON.stringify(res.body).slice(0, 200));
-    assert.match(res.headers["Cache-Control"], /s-maxage=\d+/, "the catalogue must be cached at the edge");
-    assert.equal(res.body.store.url, "https://shop.farmersfightback.com");
-    assert.deepEqual(res.body.collections.map((c) => c.handle), ["apparel", "accessories", "type-headwear"],
-      "frontpage is Shopify's own; an emptied collection is dropped; an uncollected product gets a group from its type");
-    assert.deepEqual(res.body.collections.map((c) => c.count), [1, 1, 1], "counts are of sellable products, not Shopify's archived-inclusive count");
-    assert.equal(res.body.products.length, 3, "a product with no variants cannot be sold and is dropped");
-    const cap = res.body.products.find((p) => p.handle === "cap-cream");
-    assert.deepEqual(cap.collections, ["type-headwear"]); assert.equal(cap.fit, "unisex");
-    // The store renamed Beige to Cream on 3 Sep 2026; both must still read.
-    assert.equal(cap.colour, "Cream", "a renamed palette colour must still be recognised");
-    const tee = res.body.products.find((p) => p.handle === "t-shirt-navy-mens");
-    assert.equal(tee.colour, "Navy"); assert.equal(tee.fit, "mens"); assert.equal(tee.type, "T-Shirt");
-    assert.deepEqual(tee.collections, ["apparel"]);
-    assert.equal(tee.price, 40); assert.equal(tee.priceMax, 42); assert.equal(tee.compareAt, 45);
-    assert.equal(tee.available, true); assert.equal(tee.image, null, "no photo yet means null, not a broken src");
-    assert.equal(tee.description, "Heavy cotton tee.", "body_html is flattened to text");
-    assert.equal(tee.url, "https://shop.farmersfightback.com/products/t-shirt-navy-mens");
-    assert.deepEqual(tee.variants.map((v) => v.available), [false, true, true]);
-    const stubby = res.body.products.find((p) => p.handle === "stubby-holder-red");
-    assert.equal(stubby.available, false, "every variant sold out means the product is sold out");
-    assert.deepEqual(stubby.tags, ["Accessories", "Merch", "Red", "Stubby Holders"], "comma-string tags are split");
-    assert.equal(stubby.image.alt, "Stubby Holder Red", "a missing alt falls back to the title");
-    assert.equal(stubby.colour, "Red");
-  });
-
-  await test("the stocktake list limits the shop to the listed products and sizes", () => {
-    const { applyStocktake } = R("api/shop.js");
-    const mk = (handle, sizes) => ({ handle, price: 40, priceMax: 40, available: true, variants: sizes.map((s, i) => ({ id: i + 1, title: s, price: 40, available: true })) });
-    const out = applyStocktake([mk("tee", ["S", "M", "L", "XL"]), mk("cap", ["One Size"]), mk("sign", ["1200x600mm"])],
-      { enabled: true, badge: "Stocktake sale", items: { tee: ["L", "XL"], cap: ["One Size"] } });
-    assert.deepEqual(out.map((p) => p.handle), ["tee", "cap"], "a product not on the list is not shown");
-    assert.deepEqual(out[0].variants.map((v) => v.title), ["L", "XL"], "only the listed sizes are offered");
-    assert.equal(out[0].badge, "Stocktake sale");
-    assert.equal(applyStocktake([mk("sign", ["x"])], { enabled: false, items: {} }).length, 1, "switched off, everything shows");
-    // The live list must only name products that exist in the store's feed shape.
-    const live = site.shop.stocktake;
-    assert.ok(live && live.enabled && Object.keys(live.items).length >= 1, "the stocktake list is on");
-    for (const [h, sizes] of Object.entries(live.items)) assert.ok(Array.isArray(sizes) && sizes.length, h + " needs at least one size");
-    for (const id of site.shop.featured) assert.ok(live.items[id], "featured product " + id + " must be on the stocktake list");
-  });
-
-  await test("the shop page never mentions pre-orders and never shows a dead filter", () => {
-    // Pre-orders ended with the Nov 2026 stocktake sale: the store, the card
-    // and the buy button all speak of stock on hand only.
-    assert.ok(!/pre-?order/i.test(app.slice(app.indexOf("function ShopCard"), app.indexOf("function ShopSkeleton"))), "the shop card must not mention pre-orders");
-    assert.includes(app, "all orders shipped before 15 November", "dispatch date is not shown to the buyer");
-    assert.includes(app, '"Cream": "#e6dcc4"', "no swatch for the renamed Cream colourway");
-    // Every footer shop link must point at a filter the page can actually show.
-    const shopLinks = site.footer.columns.flatMap((c) => c.links).filter((l) => l.href.startsWith("/shop#"));
-    assert.empty(shopLinks.filter((l) => l.href.includes("accessories")),
-      "Accessories emptied out on 3 Sep 2026; a footer link to it lands on an empty grid");
-  });
-
-  await test("a Shopify outage answers 502 uncached, never a blank 200", async () => {
-    const handler = R("api/shop.js");
-    const realFetch = global.fetch;
-    global.fetch = shopFetch(true);
-    let res;
-    try { res = shopRes(); await handler({ method: "GET", url: "/api/shop", headers: {} }, res); }
-    finally { global.fetch = realFetch; }
-    assert.equal(res.code, 502);
-    assert.equal(res.headers["Cache-Control"], "no-store", "an error must not be cached over the good copy");
-    assert.equal(res.body.store, "https://shop.farmersfightback.com", "the page needs the store address to fall back to");
-  });
-
-  await test("buy links go straight to Shopify checkout with the referral code on the order", () => {
-    const { buyUrl } = R("api/shop.js");
-    const u = new URL(buyUrl("https://shop.farmersfightback.com", 12, { ref: " ab12 " }));
-    assert.equal(u.pathname, "/cart/12:1", "Shopify's cart permalink puts the item in the cart and opens checkout");
-    assert.equal(u.searchParams.get("attributes[ff_ref]"), "AB12", "referral codes are upper-case, trimmed");
-    assert.equal(u.searchParams.get("attributes[ff_source]"), "farmersfightback.com");
-    const plain = new URL(buyUrl("https://shop.farmersfightback.com", 12, {}));
-    assert.equal(plain.searchParams.get("attributes[ff_ref]"), null, "no code, no attribute");
-    // The browser-side builder in app.jsx must produce the same permalink.
-    assert.includes(app, "/cart/${variantId}:1?", "app.jsx shopBuyUrl drifted from api/shop.js buyUrl");
-    assert.includes(app, 'q.set("attributes[ff_source]", "farmersfightback.com")');
-  });
-
-  await test("the /api/shop edge cache is declared in vercel.json", () => {
-    const h = (vercel.headers || []).find((x) => x.source === "/api/shop");
-    assert.ok(h, "no Cache-Control header rule for /api/shop");
-    assert.match(h.headers.find((x) => x.key === "Cache-Control").value, /s-maxage=/);
+  // ---------------------------------------------------------- shop removed
+  // The merch shop was taken off the site for good in December 2026. Nothing
+  // may link to it, and old /shop links must land on the homepage.
+  group("shop removed");
+  await test("the shop is gone and old /shop links go home", () => {
+    const site = JSON.parse(fsx.readFileSync(path.join(ROOT, "content/site.json"), "utf8"));
+    const app = fsx.readFileSync(path.join(ROOT, "app.jsx"), "utf8");
+    assert.ok(!exists("shop.html"), "shop.html should be gone");
+    assert.ok(!exists("api/shop.js"), "api/shop.js should be gone");
+    assert.ok(!site.shop, "site.json should carry no shop block");
+    assert.ok(!/ShopPage|ShopBand|\/api\/shop/.test(app), "app.jsx still carries shop code");
+    const links = [...site.nav.items, ...site.footer.columns.flatMap((c) => c.links)].map((l) => l.href || "");
+    assert.ok(!links.some((h) => /^\/shop\b/.test(h)), "the nav or footer still links to the shop");
+    const r = (vercel.redirects || []).find((x) => x.source === "/shop");
+    assert.ok(r && r.destination === "/", "/shop must redirect to the homepage");
   });
 
   // --------------------------------------------------------- feature register
@@ -2310,9 +2164,6 @@ async function run() {
     assert.equal(by.signup_sms.on, process.env.FOLLOWUP_SMS_ENABLED === "1", "signup texts are off unless FOLLOWUP_SMS_ENABLED=1 (19 Oct 2026)");
     assert.ok(by.donation_lapse_sms, "the donation nudge has its own register entry");
     assert.equal(by.donation_lapse_sms.on, process.env.FOLLOWUP_SMS_ENABLED === "1", "the donation nudge is off unless FOLLOWUP_SMS_ENABLED=1");
-    // The shop was switched off on 17 Oct 2026; the register must follow site.json.
-    assert.equal(by.shop_page.on, !!site.shop.enabled, "the shop register entry follows shop.enabled");
-    assert.equal(by.shop_homepage_band.on, !!(site.shop.enabled && site.shop.homepageBand), "the homepage strip entry follows shop.homepageBand");
     assert.equal(by.stripe_fundraising_cutover.on, true, "the account cutover is in the past");
     assert.equal(by.ticket_sales.on, false, "ticket sales closed on 26 Aug 2026");
     assert.equal(by.top_banner.on, true, "the signature banner is enabled in site.json");
