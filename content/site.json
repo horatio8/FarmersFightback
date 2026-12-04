@@ -54,11 +54,6 @@
         "active": false
       },
       {
-        "label": "Shop",
-        "href": "/shop",
-        "active": false
-      },
-      {
         "label": "Contact Us",
         "href": "/contact",
         "active": false
@@ -342,19 +337,6 @@
           {
             "label": "Volunteer",
             "href": "/take-action/volunteer"
-          }
-        ]
-      },
-      {
-        "heading": "Shop",
-        "links": [
-          {
-            "label": "Merch",
-            "href": "/shop"
-          },
-          {
-            "label": "Apparel",
-            "href": "/shop#apparel"
           }
         ]
       }
@@ -1174,67 +1156,5 @@
     "sub": "The Coalition hasn't locked in its position on VNI West and the Western Renewables Link. A personal email from you takes 10 seconds and lands on the desks of all three leaders.",
     "buttonLabel": "Send your email now",
     "href": "/askjess"
-  },
-  "shop": {
-    "enabled": true,
-    "storeUrl": "https://shop.farmersfightback.com",
-    "storeName": "Farmers Fightback shop",
-    "eyebrow": "Stocktake sale",
-    "heading": "Stocktake <em>sale</em>",
-    "lede": "Tees, crew jumpers, quarter zips, caps and beanies from the stock we have on hand. When it's gone, it's gone.",
-    "heroImage": "https://cdn.shopify.com/s/files/1/0744/3641/1623/files/Farmers_still_Don_T_have_justice-5.png?v=1788746438&width=2000&format=jpg",
-    "note": "Orders are packed and posted by our volunteers from the Wimmera. Sold at cost plus a small margin for the fight.",
-    "homepageBand": true,
-    "homepageHeading": "Stocktake sale",
-    "homepageLede": "Tees, jumpers, caps and beanies from the stock we have on hand. Wear it and stand with Aussie farmers.",
-    "featured": [
-      "cap-beige",
-      "t-shirt-navy-mens",
-      "t-shirt-navy-womens",
-      "crew-beige-womens"
-    ],
-    "heroLayout": "banner",
-    "heroAlt": "Farmers Fightback supporters holding up tees, quarter zips and caps at the merch table",
-    "stocktake": {
-      "enabled": true,
-      "badge": "Stocktake sale",
-      "_comment": "Only these products and sizes show on the site. Picked on 3 Nov 2026 from Shopify inventory: every size listed had 5 or more units. Refresh as stock moves; a size that sells out shows as sold out from the live feed.",
-      "items": {
-        "t-shirt-navy-mens": [
-          "L",
-          "XL",
-          "2XL",
-          "3XL"
-        ],
-        "t-shirt-navy-womens": [
-          "L",
-          "XL",
-          "2XL"
-        ],
-        "t-shirt-beige-womens": [
-          "L",
-          "2XL"
-        ],
-        "t-shirt-beige-mens": [
-          "2XL"
-        ],
-        "crew-beige-womens": [
-          "M",
-          "L"
-        ],
-        "quarter-zip-beige-mens": [
-          "3XL"
-        ],
-        "quarter-zip-beige-womens": [
-          "2XL"
-        ],
-        "cap-beige": [
-          "One Size"
-        ],
-        "beanie-navy": [
-          "One Size"
-        ]
-      }
-    }
   }
 }
